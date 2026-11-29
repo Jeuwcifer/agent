@@ -53,7 +53,7 @@ table above rather than editing the path column.
 | `SaveCodec` | Save payload codec: `base64(zlib(xor(words)))`. Owns the wire format, not the key or the meaning. | `Modules/SaveCodec` | ScriptableObject config only | none | verified |
 | `Depth` | The depth gating rule: an inclusive range and a filter over a caller's collection. | `Assets/Modules/Depth` | none, pure value types | none | verified |
 | `Effects` | Timed buffs and debuffs on one target: lifetime, exclusive stacking groups, rank scaling, composition into one delta. | `Assets/Modules/Effects` | ScriptableObject config only | none | verified |
-| `Affixes` | Procedural magic items: rarity roll, depth-gated prefix and suffix rolls, composed name, combined stat bonuses. | `Assets/Modules/Affixes` | ScriptableObject config only | none | verified |
+| `Affixes` | Procedural magic items: rarity roll, depth-gated prefix and suffix rolls, composed name, combined stat bonuses, and item sets that pay 2/4/6-piece completion bonuses. | `Assets/Modules/Affixes` | ScriptableObject config only | none | verified |
 | `Naming` | Compound display names from word lists: start word, end word, optional honorific. | `Assets/Modules/Naming` | ScriptableObject config only | none | verified |
 | `Quests` | Quest patterns with tokens in braces, filled from the facts of one offer. Goal stated as fields, never parsed from prose. | `Assets/Modules/Quests` | ScriptableObject config only | none | verified |
 | `Dungeon` | Procedural levels from a recipe: rooms, corridors, loops, pits, stairs, thinning. Connectivity is preserved by construction. | `Assets/Modules/Dungeon` | ScriptableObject config only | none | verified |
@@ -78,15 +78,15 @@ table above rather than editing the path column.
 | `Playlist` | The music queue: which track plays next under in-order, repeat or shuffle. Plus which zone's music plays and the crossfade between zones. | `Assets/Modules/Playlist` | none, pure logic | none | verified |
 | `CameraPaths` | A route the camera flies: timed marks, easing between them, and where it is at any moment. | `Assets/Modules/CameraPaths` | none, pure logic | none | verified |
 | `Transfer` | The rules of moving quantities between two storages: what changes hands, and all-or-nothing moves. | `Assets/Modules/Transfer` | none, pure logic | none | verified |
-| `World` | The map: which places exist, which reach which, and what sits at each depth. | `Assets/Modules/World` | none, pure logic | none | verified |
+| `World` | The map: which places exist, which reach which, what sits at each depth, and the act grouping over those depths. | `Assets/Modules/World` | ScriptableObject act catalog (Config/World) | World.Adapters | verified |
 | `SaveNaming` | What a save file may be called: the rules a name must pass before it reaches the disk. | `Assets/Modules/SaveNaming` | none, pure logic | none | verified |
 | `Fishing` | What a cast lands: the catches a depth allows, drawn by weight, and the cast-wait-reel timing game. | `Assets/Modules/Fishing` | `CatchTableAsset` (ScriptableObject) | `entries` (itemId, weight, minDepth, maxDepth) | verified |
 | `Entitlements` | What the player owns, and which content that opens. | `Assets/Modules/Entitlements` | none, pure logic | none | verified |
 | `Summons` | The creatures a player has called up: the roster, the cap and the lifetimes. | `Assets/Modules/Summons` | none, pure logic | none | verified |
 | `Achievements` | What the game counts the player towards, and what that unlocks. | `Assets/Modules/Achievements` | none, pure logic | none | verified |
 | `Projectiles` | One bolt in flight: how it finds its way, how fast it turns, and when it expires; plus pure arrow travel with a hit predicate. | `Assets/Modules/Projectiles` | `ArrowProjectile` (MonoBehaviour) adapter | none | verified |
-| `SkillRanks` | What a character is good at, how far each skill has come, and what a rank is worth. | `Assets/Modules/SkillRanks` | none, pure logic | none | verified |
-| `Archetypes` | One way to start a character: base stats, growth per level, and what it becomes. | `Assets/Modules/Archetypes` | none, pure logic | none | verified |
+| `SkillRanks` | What a character is good at, how far each skill has come, and what a rank is worth; plus the three-branch skill tree per class. | `Assets/Modules/SkillRanks` | ScriptableObject config only | none | verified |
+| `Archetypes` | One way to start a character: base stats, growth per level, and what it becomes; plus the playable classes and their starting blocks. | `Assets/Modules/Archetypes` | ScriptableObject config only | none | verified |
 | `Durability` | How a worn thing holds up: the count, the state, and what a repair puts back. | `Assets/Modules/Durability` | none, pure logic | none | verified |
 | `Lineage` | The family tree: who descended from whom, and which generation they sit at; plus the retirement inheritance rules. | `Assets/Modules/Lineage` | none, pure logic | none | verified |
 | `Revive` | Death's choices after a fall: the revive options (stand up where you fell, wake up in town, give the run up) and the "Choose Your Fate" fates (resurrect, retire, new game), each priced and resolved. | `Assets/Modules/Revive` | none, pure logic | none | verified |
@@ -601,14 +601,28 @@ and how the name reads once they are attached.
   `AffixedItem`.
 - `IAffixCatalog`, `IRarityCatalog`, `IItemBaseCatalog` — `bool TryGet(...)`
   over each definition type.
+- `UniqueDefinition` — `Id`, `DisplayName`, `BaseItemId`, `PrefixAffixIds`,
+  `SuffixAffixIds`, `DropWeight` (per-mille), `MinDepth`,
+  `Materialize(item, tier, depth, affixes)` applies the fixed affixes verbatim
+  under the fixed name (fate-arpg-110).
+- `IUniqueCatalog` — `Uniques` for the drop path; `AffixCatalogAsset`
+  implements it.
+- `SetDefinition` — `Id`, `Name`, `MemberItemIds`, `Tiers`,
+  `Contains(itemId)`, `TryGetTier(pieceCount, out tier)` (fate-arpg-109).
+- `SetBonusTier` — `Pieces`, `Modifiers`; the bonus a set pays at that many
+  equipped pieces.
 
 **Adapters** (`Game.Modules.Affixes.Adapters`): `StatModifierData`,
-`AffixDefinitionData`, `RarityTierData`, `ItemBaseData`, `AffixCatalogAsset`.
+`AffixDefinitionData`, `RarityTierData`, `ItemBaseData`,
+`UniqueDefinitionData`, `AffixCatalogAsset`, `SetBonusTierData`,
+`SetDefinitionData`, `SetCatalogAsset`.
 
 **Config fields:** affixes (`id`, `kind`, `namePart`, `weight`, `minDepth`,
 `maxDepth`, `modifiers`), rarities (`id`, `name`, `weight`, `prefixCount`,
 `suffixCount`, `minDepth`, `depthWeightGain`, `fameRequirement`,
-`nameTableId`), item bases (`id`, `name`, `minDepth`, `maxDepth`).
+`nameTableId`), item bases (`id`, `name`, `minDepth`, `maxDepth`), uniques
+(`id`, `displayName`, `baseItemId`, `prefixIds`, `suffixIds`, `dropWeight`,
+`minDepth`), sets (`id`, `name`, `memberItemIds`, `tiers[pieces, modifiers]`).
 
 **Behaviour worth knowing before reuse.** The rarity is drawn first, by weight,
 and decides how many prefixes and suffixes the item earns. Each affix is then
@@ -734,17 +748,27 @@ how big, how many rooms, how winding, how loopy, how hollowed out.
 - `TileKind` — `Void`, `Floor`, `Wall`, `Pit`, `StairsDown`, `StairsUp`.
 - `RoomRect` — `X`, `Y`, `Width`, `Height`, `CenterX`, `CenterY`, `Contains`,
   `Overlaps(other, margin)`.
+- `RoomArchetype` — `Plain`, `Chest`, `Library`, `Crypt`: what special
+  treatment a room carries.
+- `ArchetypeWeights` — `Chest`, `Library`, `Crypt` (relative to a plain
+  room's 1), `AnySpecial`, `Pick(nextUnit)`.
+- `ArchetypeTables` — `Empty`, `ForTileset(tilesetId)`: per-tileset weights;
+  an absent id reads all-plain.
+- `RoomRewards` — `Register(archetype, hook)`, `NotifyEntered(roomIndex)`: one
+  reward hook per special archetype, fired once per room on first entry.
 - `DungeonTemplate` — `Width`, `Height`, `RoomCount`, `RoomWidth`, `RoomHeight`,
   `PitCount`, `Twistiness`, `Connectedness`, `Sparseness`.
-- `DungeonMap` — `Width`, `Height`, `Rooms`, `At(x, y)`, `Count(kind)`,
-  `IsWalkable(kind)`, `FromTiles(tiles, rooms)`.
-- `DungeonGenerator` — `Generate(template, nextUnit)` returns a `DungeonMap`.
+- `DungeonMap` — `Width`, `Height`, `Rooms`, `Archetypes`, `At(x, y)`,
+  `Count(kind)`, `IsWalkable(kind)`, `FromTiles(tiles, rooms, archetypes)`.
+- `DungeonGenerator` — `Generate(template, nextUnit)` and
+  `Generate(template, nextUnit, archetypeTables, tilesetId)` return a `DungeonMap`.
 
 **Adapters** (`Game.Modules.Dungeon.Adapters`): `IntRangeData`,
-`DungeonTemplateAsset`.
+`ArchetypeWeightData`, `DungeonTemplateAsset`.
 
 **Config fields:** `width`, `height`, `roomCount`, `roomWidth`, `roomHeight`,
-`pitCount`, `twistiness`, `connectedness`, `sparseness`.
+`pitCount`, `twistiness`, `connectedness`, `sparseness`,
+`archetypeWeights` (per-tileset chest/library/crypt rows).
 
 **Behaviour worth knowing before reuse.** The order is rooms, links, thinning,
 pits, stairs. Rooms are placed on a grid with a one-square gap so they never
@@ -940,20 +964,30 @@ time belong to the game layer.
 - `MonsterCasterKit` — a monster's spell kit: which spells it knows and the
   decision logic for when to use them. Pure C#: the game layer feeds in health
   and range, this decides what to cast. Cooldown-only gating; no mana.
+- `SpellScalingCurve` — `PerRankMultiplier`, `CapMultiplier`, `FactorAt(rank)`
+  (linear per rank with an asset-authored cap).
+- `SpellScaling` — `Scale(baseValue, rank, curve)`: the one place a spell's
+  damage, duration or radius grows with school rank. Rank 0 returns the base
+  exactly; the cap bounds every rank above it. No spell carries its own
+  scaling — callers pass the base value and the school's curve.
 
 **Adapters** (`Game.Modules.Spellcasting.Adapters`): `SpellRequirementData`,
-`SpellDefinitionData`, `SpellbookAsset`.
+`SpellDefinitionData`, `SpellbookAsset`, `SpellScalingCatalogAsset`,
+`SpellSchoolScalingEntry`.
 
 **Config fields:** `id`, `school`, `target`, `alignment`, `manaCost`,
 `castTimeSeconds`, `range`, `successChance`, `requirements` (`statKey`,
-`minimum`).
+`minimum`); plus the scaling catalog at `Assets/Config/Spellcasting/SpellScaling.asset`
+(`entries`: `school`, `perRankMultiplier`, `capMultiplier` — one per school).
 
 **Behaviour worth knowing before reuse.** The gate reports the first condition
 that fails, in a fixed order: requirement, mana, range, alignment. So a caster
 short on both a stat and mana hears about the stat, which is the thing they can
 act on. The self-targeted kinds ignore `Range` entirely: a self spell is never
 out of range. Stat keys are opaque strings, so a game may gate on strength,
-on level, on a quest flag.
+on level, on a quest flag. Scaling rides the same rule: rank 0 = base value,
+`SpellScaling.Scale` is the only multiplier in the system, and the curve behind
+it is data in the catalog asset.
 
 **Reuse notes.** This is the casting rule for any spell system. Costs, times
 and ranges come from config, so a modder adds a spell without touching code.
@@ -1082,13 +1116,19 @@ the charges a usable item spends. Quantities and charges only.
 - `ItemTemplate` — `Id`, `DisplayName`, `MaxStack`, `ValueGold`, `IsUsable`,
   `MaxUses`.
 - `ItemStack` — `ItemId`, `Count`, `UsesRemaining`, `IsEmpty`.
+- `StackRule` — `ItemId`, `MaxStack`: one item's stack cap as data.
+- `GridSlot` — one cell of the grid: `Index`, `ItemId`, `Count`, `IsEmpty`.
+- `InventoryGrid` — `Rows`, `Cols`, `SlotCount`, `UsedSlots`, `IsFull`,
+  `GetSlot`, `TryPlaceStack`, `Stack`, `CapOf`, `TryMove`, `TryMerge`,
+  `TotalCountOf`, `SortByRarityThenName`, `TryLoadOccurrences`.
 - `InventoryFailure` — `None`, `PackFull`, `NoSuchItem`, `NotEnough`,
   `NotUsable`, `NoUsesLeft`.
 - `Inventory` — `Capacity`, `Stacks`, `IsFull`, `FreeSlots`, `Add`, `Remove`,
   `CountOf`, `Use`, `Consume`.
 
 **Adapters** (`Game.Modules.Inventory.Adapters`): `ItemTemplateData`,
-`ItemCatalogAsset`.
+`ItemCatalogAsset`; `StackRuleData`, `StackRuleCatalogAsset` (authored stack
+caps: `itemId`, `maxStack`).
 
 **Config fields:** `id`, `displayName`, `maxStack`, `valueGold`, `isUsable`,
 `maxUses`.
@@ -1099,7 +1139,10 @@ join an open stack of their own kind before taking a slot. `Remove` draws from
 the newest stack first. `Use` spends one charge from the first stack that has
 one; a stack at zero charges cannot be spent. `Consume` is the consumable
 path: one item leaves the oldest stack of a usable kind, and an empty stack
-leaves the pack.
+leaves the pack. `InventoryGrid.Stack` is the grid's pickup path: it fills
+open stacks of the same id to their cap first, then takes slots of its own, all
+or nothing; the cap is data (`StackRule`) and an item with no rule stacks one
+per slot.
 
 **Reuse notes.** This module deliberately does not own worn equipment:
 `Progression` already has `EquipmentSlot`, `EquipmentPiece` and
@@ -1609,9 +1652,17 @@ sits at each depth. It never loads a level and never seeds anything.
 - `LocationKind` — `Haven`, `Dungeon`, `Portal`.
 - `WorldLocation` — `Id`, `Kind`, `Depth`, `X`, `Y`.
 - `WorldMap` — `Add`, `Connect`, `Has`, `TryGet`, `Neighbours`, `IsReachable`,
-  `AtDepth(depth)`.
+  `AtDepth(depth)`, `SetActs(table)`, `Acts`, `TryActAt(depth, out act)`.
+- `Act` — `Id`, `Name`, `MinDepth`, `MaxDepth`, `TilesetThemeId`,
+  `ActBossId`, `Covers(depth)` (fate-arpg-115).
+- `ActTable` — ordered contiguous act bands from depth 1: `Acts`, `Count`,
+  `TryActAt(depth, out act)`, `ActEndDepths`.
 
-**Adapters:** none. The map is built from whatever the game lays out.
+**Adapters** (`Game.Modules.World.Adapters`): `ActData`, `ActCatalogAsset`
+(`Table` builds the validated `ActTable`).
+
+**Config fields:** acts (`id`, `name`, `minDepth`, `maxDepth`,
+`tilesetThemeId`, `actBossId`) in `Assets/Config/World/ActCatalog.asset`.
 
 **Config fields:** none.
 
@@ -1834,20 +1885,49 @@ a rank is worth.
 - `SkillEffectMapping` — `AccuracyBonus(rank)`, `CritChanceBonus(rank)`,
   `BlockChanceBonus(rank)`, `SpellDamageMultiplier(rank)`,
   `ManaCostMultiplier(rank)` (+ per-rank constants).
+- `SkillNodeKind` — `Passive`, `Active`.
+- `SkillNode` — `Id`, `BranchId`, `DisplayName`, `Kind`, `RequiredSkill`,
+  `RequiredRank`, `EffectKey`, `EffectValue`, `SpellId`; built through the
+  `Passive(...)` and `Active(...)` factories.
+- `SkillBranch` — `Id`, `DisplayName`, `Nodes` (at least one node, enforced).
+- `SkillTree` — `ClassId`, `Branches` (exactly three, enforced), `Nodes`,
+  `FindNode(nodeId)`, and the single unlock path
+  `Unlock(progress, pool, ranks, nodeId)` with `PointsPerNode` (checks run
+  unknown -> already unlocked -> rank gate -> spend one point -> record, so a
+  refusal never spends).
+- `SkillTreeProgress` — `Unlocked`, `IsUnlocked(nodeId)`,
+  `UnlockedEffectKeys(tree)`, `UnlockedSpellIds(tree)` (both in tree order),
+  `Load(unlockedIds)` for the save round-trip.
+- `UnlockResult` — `Unlocked`, `AlreadyUnlocked`, `NotEnoughPoints`,
+  `RankTooLow`, `UnknownNode`.
 
-**Adapters:** none. Skill names are the game's own.
+**Adapters:** `SkillTreeAsset` (ScriptableObject) — one authored tree per class
+with `ToTree()` into the pure types; its data types `SkillTreeNodeData` and
+`SkillTreeBranchData` keep `kind` and `skill` as text so a YAML typo fails
+loudly instead of mapping to an enum ordinal.
 
-**Config fields:** none.
+**Config fields:** `Assets/Config/SkillTrees/<Class>SkillTree.asset` —
+`classId`, three `branches` (`id`, `displayName`) with `nodes` (`id`,
+`displayName`, `kind`, `skill`, `requiredRank`, then `effectKey`/`effectValue`
+for a passive or `spellId` for an active). Passives name only the five effects
+this module maps (`accuracy`, `critChance`, `blockChance`, `spellDamage`,
+`manaCostReduction`); active nodes name a spell the game's spellbook knows.
 
 **Behaviour worth knowing before reuse.** `Spend` returns -1 once a skill is at
 the top and changes nothing, so a caller cannot overspend. Only skills with at
 least one level appear in `Taken()`. `Set` is for character creation and for
-loading a save; it refuses a rank above the top.
+loading a save; it refuses a rank above the top. The tree's `Unlock` is the
+only path that opens a node — callers never branch per node. The module's root
+asmdef carries `noEngineReferences: false` because the Adapters folder holds
+the ScriptableObject; the Api folders stay engine-free by the folder law.
 
 **Reuse notes.** This is the proficiency layer for any game with weapon or
 magic skills. `SkillKind` is the extension point: swap the list for the skills
 your game has. What a rank means in combat is the game layer's job; `SkillBonus`
 is here so a game can express "+2.5 per level" without inventing its own curve.
+Neighbour: `Circuit` (crosscode-modules project) is a level- and
+parent-gated node tree for another game — this entry's `SkillTree` is this
+project's rank-gated one, extended in place per its ticket.
 
 ---
 
@@ -1861,9 +1941,19 @@ with, and how it grows.
 - `ArchetypeDefinition` — `Id`, `DisplayName`, `BaseStats`, `GrowthPerLevel`,
   `StatsAt(level)`.
 - `IArchetypeCatalog` — `bool TryGet(string id, out ArchetypeDefinition)`.
+- `CharacterClass` — the playable classes: `Warrior`, `Rogue`, `Sorcerer`,
+  `Ranger`.
+- `ClassStatBlock` — what one class starts with: `Strength`, `Dexterity`,
+  `Vitality`, `Intelligence`, `Mana`; no negative stat, equality for tests.
+- `IClassPlayer` — `ApplyClass(classId, block)`: what a player implements to
+  receive a class, so the catalog never reaches out of this module.
 
-**Adapters:** none. Archetypes are authored wherever the game keeps its
-character data.
+**Adapters:** `ClassCatalogAsset` — the playable-class catalog (config at
+`Assets/Config/Archetypes/ClassCatalog.asset`): `TryGetBlock(classId, out
+block)` answers what a class starts with, `Apply(classId, player)` hands one
+class to an `IClassPlayer` in a single call, and an id the catalog does not
+hold is refused with the player untouched. Archetypes are authored wherever
+the game keeps its character data.
 
 **Config fields:** none.
 
@@ -2043,10 +2133,17 @@ snapshot per frame; the module only formats and displays it.
   fills and when a spell slot greys out. A cooldown outranks missing mana.
 - `HudFormat` — `BarLabel` ("45/100"), `XpLabel` ("Lv 3  120/200", "Lv 5 MAX",
   "—" when there is nothing to show), `CountLabel` ("x12").
+- `HudEffectKind` — `Buff`, `Debuff`: which half of the effect strip an icon
+  belongs to.
+- `HudEffectIcon` — `Id`, `Label`, `DurationSeconds`, `RemainingSeconds`,
+  `Kind`, `Fill`: one running effect in one frame, built by the game layer
+  from its effect state.
 
 **Adapters** (`Game.Modules.Hud.Adapters`): `HudCanvas` (one entry point,
-`Apply(HudSnapshot)`), `HudBarView`, `HudCounterView`, `HudSlotView`. Every
-view field is optional; leave one empty to omit it.
+`Apply(HudSnapshot)`), `HudBarView`, `HudCounterView`, `HudSlotView`,
+`HudEffectStripView` (self-building buff/debuff strip: `Attach(parent)` +
+`Apply(IReadOnlyList<HudEffectIcon>)`), `HudEffectColors` (`For(HudEffectKind)`
+frame colours). Every view field is optional; leave one empty to omit it.
 
 **Config fields:** view fields on the adapters: `fillImage`, `label`,
 `caption`, `value`, `background`, `cooldownOverlay`, `hotkeyLabel`,
@@ -2353,3 +2450,70 @@ project root table, add that too. The entry needs, at minimum:
 
 Keep entries terse and specific. "Handles weapons" is useless; "weapon identity,
 damage and affinity, plus catalog lookup" is not.
+
+---
+
+## Test guidance
+
+Conventions that apply to every module's standalone tests. One row per
+convention; the row is the registration, the notes below it carry the commands.
+
+| Convention | Applies to | Record | Replay | Seed print | Evidence |
+|---|---|---|---|---|---|
+| Deterministic scenario tests | pure-logic module Api scenario tests (proven: Bestiary, Triggers, Naming, Scatter, Gambling) | `ScenarioHarness2 record <dir> [seedsPerFamily]` | `ScenarioHarness2 replay-w <dir> <outDir> [seedsPerFamily] [family]` then `cmp` trace vs golden | `TestHelpers.SeededScenario` — a failing scenario prints `[scenario=<name> seed=<seed>]` and the replay call | `Tickets/Logs/history/peruse-488-deterministic-scenario-tests/impl-488/results-impl-488.json` |
+
+**Deterministic scenario tests** (idea: deterministic simulation testing,
+peruse-488 verdict `holds`; landed by impl-488). Every failing game-logic test
+run carries the seed and schedule needed to replay it byte-identically.
+
+1. Seed every source of nondeterminism through injected `Func<double>` draws
+   (`TestHelpers.Seeded`); modules keep zero ambient randomness (re-measured at
+   impl-488 landing: `grep -rnE 'UnityEngine\.Random|Guid\.NewGuid|DateTime\.Now|TickCount'
+   Assets/Modules --include=*.cs | grep -v /Tests/` = 0 hits).
+2. Record the seed with the failure. Wrap scenario bodies in
+   `TestHelpers.SeededScenario(name, seed, body)`; the failure message carries
+   `[scenario=<name> seed=<seed>]` plus the replay call. A failure message
+   without a seed is a defect.
+3. Replay = same seed + same schedule produces a byte-identical trace
+   (draw log AND pre-state digest AND verdict). A fresh seed never stands in
+   for a replay: unrecorded-seed "replays" diverged 24/24 in the evaluation.
+4. Fault schedules ride the draw seam: the injected `Func<double>` throws at a
+   seed-derived draw index while the module call is on the stack. The fault
+   index and the pre-fault trace are part of the golden (impl-488: 12/12
+   byte-identical, fault index 12/12 as derived from the seed).
+5. Seed corpus: >= 16 seeds per family. The planted ChanceAt defect measured
+   19/32 per-seed manifestation but 100% detection over every measured 16-seed
+   subset (impl-488 item 4).
+6. Prove which DLL produced a trace when assembly swaps are involved: per-family
+   swap probe (one extra draw at the entry method makes the swap visible in the
+   draw log) plus the assembly load location (`assemblies` harness mode).
+   Impl-488: 5/5 families swap-visible, pristine 20/20.
+
+Harness (starting point, scratch, no product dependency):
+`Tickets/Logs/history/peruse-488-deterministic-scenario-tests/impl-488/ScenarioHarness2.cs`
+(mono + `csc.exe`; exact commands: `impl-488/commands.sh`).
+
+### Worked replay example
+
+A scenario fails and the output names the seed:
+
+    $ mono ScenarioExample.exe 404 fail
+    System.Exception: [scenario=champion-band seed=404] replay:
+    TestHelpers.SeededScenario("champion-band", 404, body) — re-run with this
+    exact seed for a byte-identical scenario. Original failure: expected
+    champion, got plain (v=0.78607020237765746, band=0.5)
+
+Replay twice from the recorded seed and compare — byte-identical:
+
+    $ mono ScenarioHarness2.exe champ 404 replay-404-a.txt
+    $ mono ScenarioHarness2.exe champ 404 replay-404-b.txt
+    $ cmp replay-404-a.txt replay-404-b.txt && echo "cmp: byte-identical"
+    cmp: byte-identical
+
+A fresh seed is not a replay:
+
+    $ mono ScenarioHarness2.exe champ 555 fresh-555.txt
+    $ cmp replay-404-a.txt fresh-555.txt || echo "cmp: differs (fresh seed 555 != recorded 404)"
+    cmp: differs (fresh seed 555 != recorded 404)
+
+(Recorded run: `Tickets/Logs/history/peruse-488-deterministic-scenario-tests/impl-488/worked-example/worked-example.txt`.)
